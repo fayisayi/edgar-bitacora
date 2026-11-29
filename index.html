@@ -179,6 +179,13 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .ltexto::-webkit-scrollbar-thumb,.lindice::-webkit-scrollbar-thumb,.gal::-webkit-scrollbar-thumb,.col::-webkit-scrollbar-thumb{background:rgba(216,211,196,.45);border-radius:5px}
 .ltexto::-webkit-scrollbar-thumb:hover,.lindice::-webkit-scrollbar-thumb:hover{background:rgba(216,211,196,.7)}
 .ltexto,.lindice,.gal,.col{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.ltexto .portada{padding-top:8vh;text-align:center}
+.ltexto .portada h3{display:none}
+.ltexto .portada p.cen:first-of-type{font:400 clamp(4.5rem,13vw,8rem)/1 var(--titulo);color:#e4dfcf;margin:0 0 3.2rem;letter-spacing:0}
+.ltexto .portada p.cen{font-size:1.05em;color:var(--ceniza);letter-spacing:.14em;margin:.5rem 0}
+.ltexto .portada p.cen:first-of-type{font-size:clamp(4.5rem,13vw,8rem)}
+.ltexto .agrad h3{margin:3rem 0 2rem;font-size:1rem}
+.ltexto .agrad p{text-indent:0}
 /* ——— lector: índice lateral y elecciones ——— */
 .lbar{text-transform:none}
 .lcuerpo{flex:1;min-height:0;display:flex;position:relative}
@@ -568,8 +575,8 @@ let CAPS=null;
 async function cargarCaps(){
   if(CAPS) return CAPS;
   const t=await (await fetch('assets/manuscrito.txt?'+Date.now())).text(); CAPS=[]; let cur;
-  for(const raw of t.split(/\r?\n/)){ const m=raw.match(/^#\s*(?:CAP[IÍ]TULO\s+(\d+)|(DEDICATORIA))/i);
-    if(m){ cur={n:m[2]?0:+m[1],p:[]}; CAPS.push(cur); } else if(cur&&raw.trim()) cur.p.push(raw.trim()); }
+  for(const raw of t.split(/\r?\n/)){ const m=raw.match(/^#\s*(?:CAP[IÍ]TULO\s+(\d+)|(DEDICATORIA)|(PORTADA)|(AGRADECIMIENTOS))/i);
+    if(m){ cur={n:m[1]?+m[1]:m[2]?0:m[3]?-1:100,p:[]}; CAPS.push(cur); } else if(cur&&raw.trim()) cur.p.push(raw.trim()); }
   return CAPS;
 }
 async function montarLector(el,s){
@@ -577,19 +584,20 @@ async function montarLector(el,s){
   const lt=$('#lt'), lx=$('#lx'); let caps;
   try{ caps=await cargarCaps(); }catch(e){ lt.innerHTML='<p class="ev">No se pudo cargar el texto. Abre la web desde su dirección publicada.</p>'; return; }
   let act=null, timer, nopc=0;
+  const etq=n=>n===-1?'Portada':n===0?'Dedicatoria':n===100?'Agradecimientos':'Capítulo '+n;
   const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const html0=(p,primero)=>p==='***'?'<hr>':p[0]==='~'?'<p class="cen">'+esc(p.slice(1))+'</p>':(primero&&p.startsWith('—')&&p.length>2&&!p.includes('[['))?'<p class="d dc">—<span class="ci">'+esc(p[1])+'</span>'+esc(p.slice(2))+'</p>':'<p'+(p.startsWith('—')?' class="d"':'')+'>'+esc(p).replace(/\[\[(.+?)-&gt;(\d+)\]\]/g,'<a class="ir" data-n="$2">$1</a>')+'</p>';
   const html=(p,primero)=>{ const m=p.match(/^\[\[(.+)->(\d+)\]\]$/);
     return m?'<p class="opcion"><a class="ir" data-n="'+m[2]+'" style="--k:'+(nopc++%5)+'">'+esc(m[1])+'</a></p>':html0(p,primero); };
-  function marca(y){ ls('edgar-marca2',{n:act,y:y??lt.scrollTop}); }
+  function marca(y){ ls('edgar-marca3',{n:act,y:y??lt.scrollTop}); }
   function ir(n,push=true,y=0){
     const c=caps.find(x=>x.n===n); if(!c) return;
     act=n;
     const k=caps.indexOf(c), sg=caps[k+1], sinLinks=!c.p.some(p=>p.includes('[['));
-    lt.innerHTML='<article'+(n===0?' class="dedic"':'')+'><h3>'+(n===0?'<small>dedicatoria</small>':'<small>capítulo</small>'+n)+'</h3>'+(c.p.length?c.p.map((p,i)=>html(p,i===0)).join(''):'<p class="ev">Este capítulo todavía no existe.</p>')
-      +(c.p.length&&sinLinks&&sg?'<p class="sig"><button data-n="'+sg.n+'">'+(n===0?'comenzar':'capítulo siguiente')+' →</button></p>':'')+'</article>';
+    lt.innerHTML='<article'+(n<=0||n===100?' class="'+(n===-1?'portada':n===0?'dedic':'agrad')+'"':'')+'><h3>'+(n===-1?'':n===0?'<small>dedicatoria</small>':n===100?'<small>agradecimientos</small>':'<small>capítulo</small>'+n)+'</h3>'+(c.p.length?c.p.map((p,i)=>html(p,i===0)).join(''):'<p class="ev">Este capítulo todavía no existe.</p>')
+      +(c.p.length&&sinLinks&&sg?'<p class="sig"><button data-n="'+sg.n+'">'+(n===-1?'continuar':n===0?'comenzar':sg.n===100?'agradecimientos':'capítulo siguiente')+' →</button></p>':'')+'</article>';
     lt.scrollTop=y; if(innerWidth<=720) lx.classList.remove('on'); marca(y); pintaIndice();
-    $('#lc').textContent=n===0?'Dedicatoria':n+' / '+caps.filter(x=>x.n>0).length;
+    $('#lc').textContent=(n<=0||n===100)?etq(n):n+' / '+caps.filter(x=>x.n>0&&x.n<100).length;
     $('#la').disabled=k<=0; $('#ls').disabled=k>=caps.length-1;
   }
   lt.addEventListener('click',e=>{ const a=e.target.closest('[data-n]'); if(a) ir(+a.dataset.n); });
@@ -598,11 +606,11 @@ async function montarLector(el,s){
   $('#tmenos').onclick=()=>tam(-1); $('#tmas').onclick=()=>tam(1); tam(0);
   $('#la').onclick=()=>{ const i=caps.findIndex(x=>x.n===act); ir(caps[i-1].n); };
   $('#ls').onclick=()=>{ const i=caps.findIndex(x=>x.n===act); ir(caps[i+1].n); };
-  lx.innerHTML='<ul>'+caps.map(c=>'<li><button data-n="'+c.n+'"'+(c.p.length?'':' class="vacio"')+'>'+(c.n===0?'Dedicatoria':'Capítulo '+c.n)+'<i></i>'+(c.p.length?'':' · en escritura')+'</button></li>').join('')+'</ul>';
+  lx.innerHTML='<ul>'+caps.map(c=>'<li><button data-n="'+c.n+'"'+(c.p.length?'':' class="vacio"')+'>'+etq(c.n)+'<i></i>'+(c.p.length?'':' · en escritura')+'</button></li>').join('')+'</ul>';
   function pintaIndice(){ lx.querySelectorAll('button').forEach(b=>{ const on=+b.dataset.n===act; b.classList.toggle('act',on); b.querySelector('i').textContent=on?'●':''; }); }
   $('#li').onclick=()=>{ lx.classList.toggle('on'); $('#li').setAttribute('aria-expanded',lx.classList.contains('on')); };
   lx.addEventListener('click',e=>{ const b=e.target.closest('button[data-n]'); if(b) ir(+b.dataset.n); });
-  const m=ls('edgar-marca2'); m&&caps.find(x=>x.n===m.n) ? ir(m.n,false,m.y||0) : ir(caps[0].n,false);
+  const m=ls('edgar-marca3'); m&&caps.find(x=>x.n===m.n) ? ir(m.n,false,m.y||0) : ir(caps[0].n,false);
 }
 
 /* ——— efectos y cursor de luz ——— */
